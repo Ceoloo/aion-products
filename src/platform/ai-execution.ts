@@ -17,9 +17,7 @@ export interface AiExecutionConfig extends Omit<SharedExecutionConfig, 'runtime'
 
 export class AiExecutionService extends SharedExecutionService {
   constructor(cfg: AiExecutionConfig) {
-    // Explicit runtimeUrl (including "") wins; otherwise apply ADR-007 fail-closed resolve.
-    const runtimeUrl =
-      cfg.runtimeUrl !== undefined ? cfg.runtimeUrl.trim() || undefined : resolveRuntimeUrl();
+    const runtimeUrl = resolveRuntimeUrl(process.env, cfg.runtimeUrl);
     const fromEnv = runtimeUrl ? runtimeClientOptionsFromEnv(runtimeUrl) : null;
     super({
       ...cfg,

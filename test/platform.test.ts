@@ -342,3 +342,36 @@ test('local RuntimeClient may omit auth headers', async () => {
   assert.ok(!headerKeys.includes('authorization'));
   assert.ok(!headerKeys.includes('x-aion-tenant-id'));
 });
+
+test('ADR-007: explicit Runtime URL follows the same durable/offline rule as the environment', () => {
+  for (const environment of ['staging', 'production', 'prod']) {
+    const env = { AION_ENVIRONMENT: environment, AION_RUNTIME_URL: 'https://environment.test' };
+    assert.equal(resolveRuntimeUrl(env), 'https://environment.test');
+    assert.equal(resolveRuntimeUrl(env, ' https://override.test '), 'https://override.test');
+    for (const blank of ['', '  ']) {
+      assert.throws(() => resolveRuntimeUrl(env, blank), /AION_RUNTIME_URL is required/);
+      assert.equal(resolveRuntimeUrl({ ...env, AION_ALLOW_IN_MEMORY_CONTROL_PLANE: '1' }, blank), undefined);
+    }
+  }
+  assert.equal(resolveRuntimeUrl({ AION_ENVIRONMENT: 'local', AION_RUNTIME_URL: 'https://environment.test' }, ' '), undefined);
+});
+
+test('AiExecutionService applies ADR-007 to a blank explicit Runtime URL', () => {
+  const keys = ['AION_ENVIRONMENT', 'AION_ALLOW_IN_MEMORY_CONTROL_PLANE', 'AION_RUNTIME_URL'] as const;
+  const previous = keys.map((key) => process.env[key]);
+  try {
+    process.env.AION_ENVIRONMENT = 'staging';
+    delete process.env.AION_ALLOW_IN_MEMORY_CONTROL_PLANE;
+    process.env.AION_RUNTIME_URL = 'https://environment.test';
+    assert.throws(
+      () => new AiExecutionService({ callId: 'config-only', llm: null, runtimeUrl: '  ' }),
+      /AION_RUNTIME_URL is required/,
+    );
+  } finally {
+    keys.forEach((key, index) => {
+      const value = previous[index];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    });
+  }
+});
