@@ -264,8 +264,10 @@ export function runtimeUrlFromEnv(
  */
 export function resolveRuntimeUrl(
   env: NodeJS.ProcessEnv = process.env,
+  explicitUrl?: string,
 ): string | undefined {
-  const url = runtimeUrlFromEnv(env);
+  // Blank is an explicit request for offline mode, allowed only off durable deployments.
+  const url = explicitUrl === undefined ? runtimeUrlFromEnv(env) : explicitUrl.trim();
   if (url) return url;
   if (isDurableDeployment(env)) {
     throw new Error(
